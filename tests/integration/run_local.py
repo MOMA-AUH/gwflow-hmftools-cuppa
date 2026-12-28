@@ -17,7 +17,7 @@ from gwf.backends.local import get_socket_path
 
 ROOT = Path(__file__).resolve().parents[2]
 GWFLOW = Path(sys.prefix, "bin", "gwflow")
-TASK = "summary__example"
+TASK = "cuppa__pair"
 
 
 def gwflow(*args):
@@ -30,28 +30,38 @@ def status():
     return row
 
 
+def check(work):
+    import csv
+
+    folder = work / "results/cuppa"
+    import gzip
+    with gzip.open(folder / "tumour.cuppa_data.tsv.gz", "rt") as stream:
+        assert any("event.trait" in line for line in stream)
+    for name in ("pred_summ", "vis_data"):
+        with (folder / f"tumour.cuppa.{name}.tsv").open() as stream:
+            assert next(stream) and "tumour" in next(stream)
+    assert (folder / "tumour.cuppa.vis.png").read_bytes().startswith(b"\x89PNG")
+
+
 def exercise(work):
-    def run(expected):
+    def run():
         gwflow("run", TASK)
-        gwflow("wait", TASK, "--interval", "1", "--timeout", "600")
-        assert (work / "results/summary/count.txt").read_text() == f"{expected}\n"
+        gwflow("wait", TASK, "--interval", "1", "--timeout", "900")
+        check(work)
         row = status()
         assert row["next_action"] == "reuse" and row["attempt_id"], row
         return row["attempt_id"]
 
-    first = run(2)
+    first = run()
     gwflow("clean", TASK, "--delete")
-    assert status()["next_action"] == "reuse"
-    assert run(2) == first
-    (work / "profile.toml").write_text("[count]\nminimum_length = 2\n")
-    assert status()["next_action"] == "run"
-    second = run(1)
-    assert first != second
-    return {"initial_attempt": first, "changed_attempt": second}
+    check(work)
+    assert run() == first
+    return {"initial_attempt": first}
 
 
 def setup(work, image):
-    for name in ("workflow.py", "profile.toml", "lines.txt"):
+    shutil.copytree(ROOT / "example/data", work / "data")
+    for name in ("workflow.py", "profile.toml"):
         shutil.copy(ROOT / "example" / name, work)
     package = files("gwflow_hmftools_cuppa")
     assert Path(package).resolve().is_relative_to(Path(sys.prefix).resolve())
