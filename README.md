@@ -1,104 +1,37 @@
 # gwflow-hmftools-cuppa
 
-The example Task counts lines in a UTF-8 text file. `TextInput` holds the input path.
-`CountParameters.minimum_length` sets the minimum character count after removing
-the line ending. Zero includes blank lines. The Task retains `count.txt` as
-`outputs["count"]`. The caller owns file discovery, profiles, and resource limits.
+Predict tumor type from paired PURPLE and LINX DNA features using CUPPA 2.5.1. For research use only.
 
-## Install for a workflow
+Use only a trusted GRCh38 CUPPA classifier. Pickles can execute code. The simulated model is for testing only. RNA and virus interpretation are excluded.
 
-Use the exact Conda command from a published release. The package supplies
-a digest-pinned public GHCR image. Set `GWFLOW_IMAGE_CACHE` to an absolute
-directory shared by the submission host and workers. A staged SIF passed
-as `image=` takes precedence. Development builds require that path.
+## Example
 
-The [example](example/workflow.py) loads [profile.toml](example/profile.toml).
-From the example directory, run `gwflow run --dry-run --details` with your
-configured backend. After `gwflow run` and `gwflow wait`, the sample result
-in `results/summary/count.txt` should be `2`. For local execution, start
-`gwflow -b local workers -n 2 --max-memory 4g` in the same directory first,
-and pass `-b local` before each subcommand. Set `WORKFLOW_SIF` to the
-absolute path of your image when using a development build.
-
-## Test a checkout
-
-Use x86-64 Linux, Python 3.12, Conda, and native Apptainer. On HPC, run
-the fixture inside a compute allocation. Choose scratch space that allows
-unprivileged builds and is visible to the workers.
+Run [the example](example/workflow.py) from its directory with Python 3.12,
+gwflow 1.2.1 or later in the 1.x series, and Apptainer on x86-64 Linux.
+Use an absolute `WORKFLOW_SIF` path for source builds. Released packages
+default to the verified registry image. Start local workers in the same directory
+with `gwflow -b local workers -n 2 --max-memory 4g`.
 
 ```bash
-conda env create -f environment.yml
-conda activate gwflow-hmftools-cuppa-dev
-scratch=$(mktemp -d)
-(cd images/runtime && apptainer build --fakeroot "$scratch/runtime.sif" Apptainer.def)
-bash scripts/build-package.sh "$scratch/package"
-bash scripts/validate-package.sh "$scratch"/package/*.conda \
-  "$scratch/runtime.sif" "$scratch/test" 1.2.1
+gwflow -b local run
+gwflow -b local wait
+ls results/cuppa
 ```
 
-For fast checks in the development environment, run
-`PYTHONPATH=src python -m unittest discover -s tests/unit -v`.
-CI also checks a fresh Conda installation, cleanup, reuse, and recomputation
-when a parameter changes. See [the release guide](docs/releasing.md).
+The retained keys are `features`, `predictions`, `vis_data`, `plot`.
+Set cores, memory, and walltime in [the job profile](example/profile.toml).
+See [the release guide](docs/releasing.md) for installed tests and publication.
 
-## Change the runtime
+## Rebuild the example classifier
 
-All targets share one Apptainer image. The starter has one Conda environment
-in [envs/runtime](images/runtime/envs/runtime). Add another when tools need
-incompatible dependencies. Each directory under `images/runtime/envs/` maps
-to `/opt/conda/envs/<directory>` in the image. Use a lowercase letter followed
-by lowercase letters, digits, underscores, or hyphens.
-
-For example, to add a separate environment for jq, create
-`images/runtime/envs/json/environment.yml` with these contents.
-
-```yaml
-name: json
-channels:
-  - conda-forge
-  - nodefaults
-dependencies:
-  - jq
-```
-
-Generate the explicit SHA-256 lock on x86-64 Linux. Use a fresh prefix each
-time you edit an environment. Set `env` to the directory you changed.
+The example uses invented associations to exercise prediction and plotting.
+Its probabilities have no scientific meaning. Run the following in the locked
+runtime using [HMF mock training tables](https://github.com/hartwigmedical/hmftools/tree/fea25c613fa509763dd358bd73c7c27f66e15caf/cuppa/src/main/python/pycuppa/resources/mock_data/training_data).
 
 ```bash
-env=images/runtime/envs/json
-scratch=$(mktemp -d)
-conda env create -p "$scratch/tools" -f "$env/environment.yml"
-conda list -p "$scratch/tools" --explicit --sha256 > "$env/conda-linux-64.lock"
+python example/train_fixture.py /path/to/training_data test-classifier.pickle.gz
 ```
 
-Review and commit both files. The build copies the entire `envs/` directory
-into the public image and installs from the locks. Keep credentials, private
-channels, and unrelated files out of this directory.
-
-Use `micromamba run -p` in each target's tracked command. This activates the
-chosen environment for the command and its child processes, including any
-package activation scripts. The image sets no global default. For example, with
-`input.json` staged and `output.json` declared as an output, use
-
-```python
-target << "micromamba run -p /opt/conda/envs/json jq -S . input.json > output.json"
-```
-
-For a pipeline, run the whole shell under one activation so every stage
-uses the same environment. Enable `pipefail` to propagate failures.
-
-```python
-import shlex
-
-pipeline = "jq -c '.[]' input.json | jq -s . > output.json"
-target << shlex.join(["micromamba", "run", "-p", "/opt/conda/envs/json",
-                      "bash", "-euo", "pipefail", "-c", pipeline])
-```
-
-Add a probe such as `micromamba run -p /opt/conda/envs/json jq --version` to `%test` in
-[Apptainer.def](images/runtime/Apptainer.def). Update the sample probe and
-Task if you rename or remove `runtime`.
-
-Rebuild and [test the checkout](#test-a-checkout). CI verifies each embedded
-lock and the installed packages in its own prefix. Changing any environment
-changes the fingerprint of the shared image.
+The example classifier SHA-256 is
+`ddfa836ac266c03e2e134f9f91b6f3d243a60c6626052ab4101c9ce0022dabfe`.
+A fresh export may differ because the serialized metadata can change.

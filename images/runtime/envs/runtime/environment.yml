@@ -1,6 +1,9 @@
 name: runtime
 channels:
   - conda-forge
+  - bioconda
   - nodefaults
 dependencies:
-  - python >=3.12.12,<3.13
+  - numpy<2
+  - openjdk=17
+  - hmftools-cuppa=2.5.1=py311r42hdfd78af_1
