@@ -36,7 +36,8 @@ def check(work):
     folder = work / "results/cuppa"
     import gzip
     with gzip.open(folder / "tumour.cuppa_data.tsv.gz", "rt") as stream:
-        assert any("event.trait" in line for line in stream)
+        features = stream.read()
+        assert "event.trait" in features and "event.virus" in features
     for name in ("pred_summ", "vis_data"):
         with (folder / f"tumour.cuppa.{name}.tsv").open() as stream:
             assert next(stream) and "tumour" in next(stream)

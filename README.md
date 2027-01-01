@@ -35,3 +35,5 @@ python example/train_fixture.py /path/to/training_data test-classifier.pickle.gz
 The example classifier SHA-256 is
 `ddfa836ac266c03e2e134f9f91b6f3d243a60c6626052ab4101c9ce0022dabfe`.
 A fresh export may differ because the serialized metadata can change.
+
+Pass the VirusInterpreter annotated TSV as `virus_annotation` to include viral findings.

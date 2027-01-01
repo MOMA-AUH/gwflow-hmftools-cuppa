@@ -24,6 +24,7 @@ analysis = gwf.task(
             "fusions": "data/linx/tumour.linx.fusion.tsv",
         },
         classifier="data/classifier.pickle.gz",
+        virus_annotation="data/tumour.virus.annotated.tsv",
         resources=profile["resources"],
         image=os.environ.get("WORKFLOW_SIF"),
     ),
